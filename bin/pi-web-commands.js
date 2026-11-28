@@ -11,6 +11,9 @@ const { runUpdate } = require("./pi-web-update");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const records = require("./run-records");
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { CLI_NAME } = require("./package-identity");
+
 const STOP_TIMEOUT_MS = 10_000;
 const STOP_POLL_MS = 200;
 
@@ -79,8 +82,8 @@ async function runCommand(options, {
     case "status": {
       const running = await list();
       log(running.length === 0
-        ? "No pi-web server is running."
-        : `Running pi-web servers:\n${running.map(records.formatRunRecord).join("\n")}`);
+        ? "No " + CLI_NAME + " server is running."
+        : `Running ${CLI_NAME} servers:\n${running.map(records.formatRunRecord).join("\n")}`);
       return 0;
     }
     case "stop":

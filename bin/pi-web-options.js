@@ -29,6 +29,9 @@ function normalizePort(value) {
   return String(port);
 }
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { CLI_NAME } = require("./package-identity");
+
 // Subcommands and their own options. Matched only as the first argument, so a
 // bare `pi-web [options]` still starts the server.
 const COMMAND_OPTIONS = {
@@ -40,7 +43,7 @@ const COMMAND_OPTIONS = {
 };
 
 function getHelpText() {
-  return `Usage: pi-web [command] [options]
+  return `Usage: ${CLI_NAME} [command] [options]
 
 Start the Pi Web UI server, or run one of the commands below.
 

@@ -1,8 +1,8 @@
 "use strict";
 
-// Records of running pi-web servers: one <agentDir>/pi-web-run/<launcher pid>.json
+// Records of running servers: one <agentDir>/pi-web-run/<launcher pid>.json
 // per server, written by the launcher once Next.js is ready and removed when it
-// exits. pi-web keeps all its state in pi's agent directory, so this does too.
+// exits. The server keeps all its state in pi's agent directory, so this does too.
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { spawnSync } = require("child_process");
@@ -16,6 +16,8 @@ const os = require("os");
 const path = require("path");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { fileURLToPath } = require("url");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { CLI_NAME } = require("./package-identity");
 
 // pi's getAgentDir(): PI_CODING_AGENT_DIR with `~` expanded, else ~/.pi/agent.
 function getAgentDir(env = process.env, home = os.homedir()) {
@@ -126,7 +128,7 @@ function canConnect(url, timeoutMs) {
 // status matters, so the body is dropped: its connection is released now
 // instead of being left mid-response when the CLI exits (#1174). A request
 // that times out counts only when a plain TCP connection to the same address
-// opens: the server took it and is busy, as pi-web is while a request holds
+// opens: the server took it and is busy, as it is while a request holds
 // its event loop (#1584). A timeout alone may be a slow refusal (Windows
 // retries a refused loopback connect for about 2 s), an unreachable address or
 // a stuck name lookup, and `stop` must not then act on a recycled pid.
@@ -188,13 +190,17 @@ function selectRunRecord(records, port) {
   const matching = port === undefined ? records : records.filter((record) => String(record.port) === String(port));
   if (matching.length === 1) return { record: matching[0] };
   if (matching.length === 0) {
-    return { error: port === undefined ? "No pi-web server is running." : `No pi-web server is running on port ${port}.` };
+    return {
+      error: port === undefined
+        ? `No ${CLI_NAME} server is running.`
+        : `No ${CLI_NAME} server is running on port ${port}.`,
+    };
   }
   if (port !== undefined) {
-    return { error: `Several pi-web servers are running on port ${port}:\n${matching.map(formatRunRecord).join("\n")}` };
+    return { error: `Several ${CLI_NAME} servers are running on port ${port}:\n${matching.map(formatRunRecord).join("\n")}` };
   }
   return {
-    error: `Several pi-web servers are running:\n${matching.map(formatRunRecord).join("\n")}\nPass --port <port> to choose one.`,
+    error: `Several ${CLI_NAME} servers are running:\n${matching.map(formatRunRecord).join("\n")}\nPass --port <port> to choose one.`,
   };
 }
 
@@ -217,7 +223,7 @@ function createRunRecordTracker({ dir, record, parentProcess = process, warn = c
         runDir = typeof dir === "function" ? dir() : dir;
         writeRunRecord(runDir, record);
       } catch (error) {
-        warn(`[pi-web] could not write the run record (pi-web status/stop/open will not see this server): ${error.message}`);
+        warn(`[${CLI_NAME}] could not write the run record (${CLI_NAME} status/stop/open will not see this server): ${error.message}`);
         return;
       }
       parentProcess.once("exit", () => removeRunRecord(runDir, record.pid));

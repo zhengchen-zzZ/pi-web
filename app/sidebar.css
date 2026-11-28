@@ -1180,8 +1180,10 @@ a.session-tree-main {
    gives way first, and on a row too narrow for the versions they take the
    sidebar's meta size (data-fit 2, which only they reach: "Pi Web" fits
    beside the three cells at the sidebar's 180px minimum; at 11px the
-   versions need 212px, and narrower they push Sort by date past the edge
-   for the few seconds they show). */
+   versions need about 0.54em a character, so this fork's
+   `0.20.0-zc.1p1.7.0` needs ~236px and narrower rows push Sort by date past
+   the edge for the few seconds they show). PiWebTitle.test.mjs measures the
+   current version against the sidebar's default width. */
 .sidebar-brand {
   flex: none;
   align-self: center;

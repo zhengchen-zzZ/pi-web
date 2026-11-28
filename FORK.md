@@ -69,29 +69,71 @@ npx tsc --noEmit && npm run lint
 
 `lib/package-identity.test.mjs` 最后那个用例会在 `bin/`、`lib/`、`app/api/app-update/` 里搜 `@agegr/pi-web`，漏改会直接红。
 
+## 版本号
+
+`<上游基线>-zc.<fork 计数>`：
+
+| 版本 | 含义 |
+| --- | --- |
+| `0.20.0-zc.1` | 基于上游 0.20.0 的第 1 次 fork 发布 |
+| `0.20.0-zc.2` | 同基线的第 2 次 |
+| `0.20.0-zc.10` | 第 10 次（不补零） |
+| `0.21.0-zc.1` | 合了上游 0.21.0，计数归 1 |
+
+**为什么不用 `0.20.0+zc.1`（build metadata）**：semver 排序看不见它，
+`semver.compare("0.20.0+zc.1", "0.20.0+zc.2")` 是 0。内建更新检查靠排序判断新旧，
+用 build metadata 会永久显示「已是最新」。
+
+**为什么不用 `npm version patch`**：它会把后缀吃掉。`npm version patch` 作用在
+`0.20.0-zc.1` 上得到 `0.20.0`，也就是上游的正常版本号，会发成跟上游同名的正式版。
+所以 `npm run release` 走 `bin/bump-fork-version.js`。
+
+规则集中在 `lib/version-scheme.ts` + `bin/version-scheme.js`（CJS 镜像，
+bin 不能 import TS），`lib/version-scheme.test.mjs` 断言两者一致并锁住排序行为。
+
 ## 发布
 
-上游用 GitHub Actions 的 Trusted Publishing 发到 `@agegr/pi-web`。fork 要自己发，走本地：
-
 ```bash
-npm run build          # next build --webpack，产物进 .next/
-npm publish --access public
+npm run release              # 0.20.0-zc.1 -> 0.20.0-zc.2，自动 commit + tag
+npm run release 0.21.0       # 合了上游 0.21.0 之后：-> 0.21.0-zc.1
+git push origin main --follow-tags
 ```
 
-前提：
+推 `v*` tag 触发 `.github/workflows/publish.yml`，把包发到 npm。
 
-1. `npm adduser`（或 `npm login`），账号要有 `@zhengchen-zzz` 这个 scope
-2. `.npmrc` 里的 registry 是 `registry.npmjs.org` —— 当前机器配的是 `registry.npmmirror.com`，**发布前要临时切**，镜像站不收 publish：
+### 一次性配置（必须先做，否则 npm job 授权失败）
+
+npm 的 Trusted Publishing 走 OIDC，不需要 token，但要在 npmjs.com 上配一次：
+
+1. 账号要有 `@zhengchen-zzz` 这个 scope
+2. npmjs.com → 包 → Settings → Trusted Publisher
+   - Repository: `zhengchen-zzZ/pi-web`
+   - Workflow file: `publish.yml`
+
+### 为什么 `publishConfig.tag` 是 `latest`
+
+fork 版本是 prerelease 字符串。npm 默认**拒绝**给 prerelease 打 tag，不打 tag 就
+`npm install -g @zhengchen-zzz/pi-web@latest` 解析不到。所以 package.json 里写死
+`"publishConfig": { "access": "public", "tag": "latest" }`。
+
+### 本地发布（不走 CI 时）
 
 ```bash
-npm publish --access public --registry=https://registry.npmjs.org
+npm run build          # 先停 dev server，build 会污染 .next/
+npm publish            # tag 与 access 都在 publishConfig 里
+```
+
+当前机器 `.npmrc` 指向 `registry.npmmirror.com`，镜像站不收 publish，发布前要临时切：
+
+```bash
+npm publish --registry=https://registry.npmjs.org
 ```
 
 不发 npm 也能用：`npm install -g .` 或者直接 `npm run dev`。
 
 ## 已知的坑
 
-- **`.github/workflows/publish.yml` 是上游的**，指向 `@agegr/pi-web` 和 `agegr/pi-web` 的 GHCR。推送 `v*` tag 会触发它并失败。要么删掉这个 workflow，要么别推 tag。现在**没删，也没推过 tag**。
+- **`publish.yml` 已经是 fork 自己的了**（包名、镜像路径、Trusted Publisher 都指向 zhengchen-zzZ/pi-web）。它的 check-tag 会拒绝任何不是 `v<base>-zc.<n>` 的 tag：推错格式会在 CI 红，但不会误发。
 - **`npm run build` 和 `npm run dev` 不能同时**。上游 AGENTS.md 的原话：build 会污染 `.next/`，把 dev server 弄坏。要 build 先停 dev。
 - **`pi-web` 和 `pi-web-zc` 可以共存**。原版装在全局（`E:\program\nodejs\node_global`，端口 9096，开机自启），fork 用 `npm run dev`（端口 30141）。两者共用 `~/.pi/agent` 的会话和配置。
 - **`getInstallKind()` 认得 scope**。如果以后换包名（比如改成 `@foo/bar`），`bin/pi-web-update.js` 的全局安装判定会自动跟着走，不用再改一遍。

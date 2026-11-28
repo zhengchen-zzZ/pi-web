@@ -1,6 +1,6 @@
 {
   "name": "@zhengchen-zzz/pi-web",
-  "version": "0.20.0",
+  "version": "0.20.0-zc.1",
   "description": "Web UI for the pi coding agent (personal fork with mobile minimap and Markdown outline)",
   "homepage": "https://github.com/zhengchen-zzZ/pi-web#readme",
   "repository": {
@@ -34,6 +34,10 @@
     "next.config.ts",
     "package.json"
   ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "latest"
+  },
   "scripts": {
     "postinstall": "node bin/prepare-terminal.js",
     "dev": "next dev -H 127.0.0.1 -p 30141",
@@ -45,7 +49,7 @@
     "test:terminal": "node e2e/terminal.mjs",
     "test:e2e": "node e2e/run.mjs",
     "test": "node --experimental-strip-types --test \"app/**/*.test.mjs\" \"components/**/*.test.mjs\" \"hooks/**/*.test.mjs\" \"lib/**/*.test.mjs\" \"public/**/*.test.mjs\"",
-    "release": "npm version patch -m \"Release v%s\""
+    "release": "node bin/bump-fork-version.js"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.7.0",

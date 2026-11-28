@@ -16,7 +16,7 @@ const {
   scrambleFrame,
   scrambleFrameCount,
 } = await jiti.import("./PiWebTitle.tsx");
-const { SIDEBAR_MIN_WIDTH } = await jiti.import("@/lib/panel-layout.ts");
+const { SIDEBAR_MIN_WIDTH, SIDEBAR_DEFAULT_WIDTH } = await jiti.import("@/lib/panel-layout.ts");
 const { getLocalePlugin } = await jiti.import("@/lib/i18n/registry.ts");
 
 const css = await readFile(new URL("../app/sidebar.css", import.meta.url), "utf8");
@@ -96,13 +96,24 @@ test("the brand's text sits in the chevron column and is never cut", async () =>
   assert.match(brand, /(?:^|\s)font-size: 15px;/);
   assert.match(css, /\.sidebar-header\[data-fit="2"\] \.sidebar-brand \{\s*font-size: 11px;\s*\}/);
   const cells = 3 * 36;
-  const VERSIONS_FIT_WIDTH = 212;
-  const box = (text, fontSize) => marginLeft + 2 * paddingLeft + text.length * 0.6 * fontSize;
+  // Measured in the browser at the sidebar's default width (headless Chrome,
+  // the font stack app/sidebar.css names): the text at 11px is 0.537em a
+  // character wide, not the 0.6em a code font's advance would suggest. The fit
+  // check tests the text before paint, so this bound only has to be loose
+  // enough not to hide a real overflow.
+  const CHAR_EM_AT_11PX = 0.537;
+  const box = (text, fontSize) => marginLeft + 2 * paddingLeft + text.length * CHAR_EM_AT_11PX * fontSize;
   assert.ok(box(BRAND_TEXT, 15) <= SIDEBAR_MIN_WIDTH - 1 - cells, "the brand at 15px");
   const piPackage = JSON.parse(await readFile(new URL("../node_modules/@earendil-works/pi-coding-agent/package.json", import.meta.url), "utf8"));
-  // Today's versions, with room for a longer one.
+  // Today's versions, with room for a longer one. The fork's version carries
+  // both halves of the scheme (`0.20.0-zc.1`), so this string grows with the
+  // upstream base and the fork count; the bound is the sidebar's DEFAULT
+  // width, which is the width a reader gets without dragging anything.
   const versions = brandVersionText(packageJson.version, piPackage.version);
-  const versionsRoom = VERSIONS_FIT_WIDTH - 1 - cells;
+  assert.match(versions, /-zc\.\d+p/, `the brand shows the fork's version: ${versions}`);
+  const versionsRoom = SIDEBAR_DEFAULT_WIDTH - 1 - cells;
   assert.ok(box(versions, 11) <= versionsRoom, `${versions} at 11px`);
+  // A two-digit fork count, the last count that still fits, and one more digit
+  // is what a new upstream base resets anyway.
   assert.ok(box(`${versions}0`, 11) <= versionsRoom, "and a digit more");
 });

@@ -9,6 +9,8 @@
  * file. Keep the two in sync — lib/package-identity.test.mjs asserts they match.
  */
 
+import { isForkVersion } from "./version-scheme";
+
 /** npm package name, as published. Also the `name` in package.json. */
 export const PACKAGE_NAME = "@zhengchen-zzz/pi-web";
 
@@ -27,8 +29,13 @@ export const NPM_LATEST_URL = `https://registry.npmjs.org/${NPM_PACKAGE_PATH}/la
 /** Manual install command, shown in update errors. */
 export const MANUAL_INSTALL_COMMAND = `npm install -g ${PACKAGE_NAME}@latest`;
 
-/** Link to one release tag, or null for a version that is not stable. */
+/**
+ * Link to one release tag, or null for a version that is not one of this
+ * fork's releases. Both shapes a release takes here are tags on this
+ * repository: a fork version (`v0.20.0-zc.1`) and an upstream one this fork
+ * could still be running (`v0.20.0`).
+ */
 export function getReleaseUrl(version: string): string | null {
-  if (!/^(\d+)\.(\d+)\.(\d+)$/.test(version)) return null;
+  if (!isForkVersion(version) && !/^\d+\.\d+\.\d+$/.test(version)) return null;
   return `https://github.com/${REPOSITORY}/releases/tag/v${version}`;
 }

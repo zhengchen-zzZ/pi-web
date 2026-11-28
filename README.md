@@ -1,5 +1,14 @@
 # Pi Web
 
+> **This is a personal fork.** [agegr/pi-web](https://github.com/agegr/pi-web) is the upstream project; everything below describes it, and the fork adds to it. The fork publishes as **`@zhengchen-zzz/pi-web`** with the command **`pi-web-zc`**, so it installs beside the original. Its versions read `<upstream>-zc.<n>` (`0.20.0-zc.1` is the first fork release of upstream 0.20.0); what it changes, and why, is in [FORK.md](./FORK.md).
+>
+> ```bash
+> npx @zhengchen-zzz/pi-web@latest     # run the fork
+> npm install -g @zhengchen-zzz/pi-web@latest && pi-web-zc
+> ```
+>
+> The fork's own additions so far: a document outline in the Markdown file preview.
+
 [中文文档](./docs/README.zh-CN.md) | [日本語](./docs/README.ja.md) | [Русский](./docs/README.ru.md)
 
 Local browser UI for the [pi coding agent](https://github.com/earendil-works/pi). Pi Web uses the same local configuration and session files as pi, so you can browse and resume conversations, run agent turns, configure models and resources, and inspect project files from a browser.

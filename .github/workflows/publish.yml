@@ -1,9 +1,21 @@
 name: Release
 
-# Publishes a pushed v* tag: @agegr/pi-web to npm and the Docker image to GHCR.
+# Publishes a pushed v* tag: @zhengchen-zzz/pi-web to npm and the Docker image
+# to this fork's GHCR path.
+#
+# This is the fork's own version of upstream's publish.yml (see FORK.md). The
+# steps and their order stay upstream's; what changed is who they publish as:
+# the package name and image path come from this fork's identity, and the npm
+# step names the fork's Trusted Publisher.
+#
 # npm uses Trusted Publishing (OIDC): no npm token. The package's Trusted
-# Publisher on npmjs.com names this repository and this file (publish.yml), so
-# keep its name.
+# Publisher on npmjs.com names THIS repository and THIS file (publish.yml), so
+# keep both. Configure it once, before the first tag:
+#   npmjs.com > @zhengchen-zzz/pi-web > Settings > Trusted Publisher
+#     Repository: zhengchen-zzZ/pi-web
+#     Workflow file: publish.yml
+# Until it exists, the npm job fails with an authorization error and nothing is
+# published; the tag itself is harmless.
 
 on:
   push:
@@ -29,6 +41,13 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version"
             exit 1
           fi
+      - name: Check the tag is a fork version
+        run: |
+          # 0.20.0-zc.1: the upstream base and this fork's count on it.
+          if ! printf '%s' "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-zc\.[0-9]+$'; then
+            echo "::error::$GITHUB_REF_NAME is not a fork version (v<base>-zc.<count>)"
+            exit 1
+          fi
 
   npm:
     needs: check-tag
@@ -47,7 +66,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm publish --access public
+      # --tag latest is in publishConfig: a fork version is a prerelease string,
+      # which npm would otherwise refuse to tag at all, leaving `npm install -g`
+      # unable to resolve it.
+      - run: npm publish
 
   container:
     needs: check-tag

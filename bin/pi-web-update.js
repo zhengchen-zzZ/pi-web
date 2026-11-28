@@ -9,6 +9,8 @@ const path = require("path");
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const identity = require("./package-identity");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { FORK_TAG, parseForkVersion } = require("./version-scheme");
 
 const { PACKAGE_NAME, PACKAGE_SCOPE, PACKAGE_DIR, NPM_LATEST_URL, CLI_NAME } = identity;
 const MANUAL_COMMAND = identity.MANUAL_INSTALL_COMMAND;
@@ -16,23 +18,32 @@ const MANUAL_COMMAND = identity.MANUAL_INSTALL_COMMAND;
 const FETCH_TIMEOUT_MS = 10_000;
 
 // Port of lib/app-update.ts (bin cannot import TypeScript).
-function parseStableVersion(version) {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+// A release the update check may report: one of this fork's own
+// (`0.20.0-zc.2`) or an upstream stable one. Upstream's own prereleases are not
+// the fork's to offer.
+const COMPARABLE_VERSION_PATTERN = new RegExp(`^(\\d+)\\.(\\d+)\\.(\\d+)(?:-${FORK_TAG}\\.(?:0|[1-9]\\d*))?$`);
+
+function parseComparableVersion(version) {
+  const match = COMPARABLE_VERSION_PATTERN.exec(version);
   if (!match) return null;
-  const parts = match.slice(1).map(Number);
+  const parts = match.slice(1, 4).map(Number);
   return parts.every(Number.isSafeInteger) ? parts : null;
 }
 
 function isNewerStableVersion(candidate, current) {
-  const candidateParts = parseStableVersion(candidate);
-  const currentParts = parseStableVersion(current);
+  const candidateParts = parseComparableVersion(candidate);
+  const currentParts = parseComparableVersion(current);
   if (!candidateParts || !currentParts) return false;
   for (let index = 0; index < candidateParts.length; index += 1) {
     if (candidateParts[index] !== currentParts[index]) {
       return candidateParts[index] > currentParts[index];
     }
   }
-  return false;
+  // Equal bases: the fork count decides, and an upstream release (no count) is
+  // newer than any fork version built on it, as semver orders a prerelease.
+  const candidateCount = parseForkVersion(candidate)?.count ?? Infinity;
+  const currentCount = parseForkVersion(current)?.count ?? Infinity;
+  return candidateCount > currentCount;
 }
 
 async function fetchLatestVersion() {
@@ -42,7 +53,7 @@ async function fetchLatestVersion() {
   });
   if (!response.ok) throw new Error(`npm registry returned HTTP ${response.status}`);
   const { version } = await response.json();
-  if (typeof version !== "string" || !parseStableVersion(version)) {
+  if (typeof version !== "string" || !parseComparableVersion(version)) {
     throw new Error("npm registry returned an invalid version");
   }
   return version;

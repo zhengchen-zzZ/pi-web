@@ -203,6 +203,41 @@ npm publish --registry=https://registry.npmjs.org
 - **侧栏还是浮层由面板自身宽度决定**（和 `useDiffLayout` 同一套判断），不看窗口宽度；手机 390px 和桌面默认 538px 都是浮层，展开成全宽才是侧栏。
 - **没有新增设置开关**，符合上游 CONTRIBUTING 的 UI 规则。
 
+## 发布链路的未完成项
+
+**包已经发布过了**：`0.20.0-zc.1` 在 npm 上，`latest` 指向它，`npm install -g @zhengchen-zzz/pi-web` 能用。下面这些是**自动发布**链路缺的部分，它们全部是**静默失败**——不会报错，只会「没反应」，所以记在这里。
+
+- [ ] **启用 fork 的 GitHub Actions**
+  fork 仓库默认禁用 Actions。不启用时，推 `v*` tag **不会触发任何 workflow**，`github.com/zhengchen-zzZ/pi-web/actions` 会显示 `No workflow runs yet`，GitHub API 的 `actions/runs` 返回 `total_count: 0`。
+  启用地址：`https://github.com/zhengchen-zzZ/pi-web/actions` → "I understand my workflows, go ahead and enable them"
+  **注意**：启用后已存在的 tag 不会自动重跑，要删掉重推（见下面第 3 条）。
+
+- [ ] **配置 Trusted Publisher**（卡在 2FA）
+  npm 的 Trusted Publishing 走 OIDC，配好后推 tag 就能自动发布，不需要 token、不需要验证码。
+  配置位置：`npmjs.com → @zhengchen-zzz/pi-web → Settings → Trusted Publisher`
+  - Organization or user: `zhengchen-zzZ`（**末尾大写 Z**，必须与 GitHub 仓库名一致）
+  - Repository: `pi-web`
+  - Workflow filename: `publish.yml`
+  - Environment: 留空
+
+  **阻塞原因**：npm 规定发布/改设置需要「账号开启 2FA」或「token 带 bypass 2FA」，两者都不满足时返回 `E403`。尝试 `npm profile enable-2fa` 时验证器设备连不上。
+
+  **恢复步骤**：
+  ```bash
+  npm login --registry=https://registry.npmjs.org
+  npm profile enable-2fa auth-and-writes --registry=https://registry.npmjs.org
+  # 二维码扫不上就手动输入它打印的 base32 密钥
+  # recovery codes 存好，手机丢了靠它
+  ```
+  之后再去网页配 Trusted Publisher。
+
+- [ ] **配好后重推 tag 验证链路**
+  ```bash
+  git push origin :refs/tags/v0.20.0-zc.1   # 删远端 tag
+  git push origin v0.20.0-zc.1              # 重推，触发 Release
+  ```
+  成功的标志：`publish.yml` 的 `check-tag` 和 `npm` 两个 job 都绿。**不能靠命令退出码判断**——`npm publish` 返回 `202`/`info ok` 时版本可能根本没写进 registry（本仓库就遇到过一次，包里只剩 npm 自动建的 `0.0.0-stage` 占位）。唯一依据是 `npm view @zhengchen-zzz/pi-web versions` 能查到那个版本号。
+
 ## 待做
 
 - [ ] 手机上能用的 minimap（上游 #1835，被拒）

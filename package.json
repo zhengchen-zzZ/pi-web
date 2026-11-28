@@ -30,6 +30,9 @@
     "!.next/cache",
     "!.next/dev",
     "!.next/**/*.js.map",
+    "!.next/**/*.nft.json",
+    "!.next/trace",
+    "!.next/trace-build",
     "public",
     "next.config.ts",
     "package.json"

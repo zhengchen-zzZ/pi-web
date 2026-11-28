@@ -138,6 +138,50 @@ npm publish --registry=https://registry.npmjs.org
 - **`pi-web` 和 `pi-web-zc` 可以共存**。原版装在全局（`E:\program\nodejs\node_global`，端口 9096，开机自启），fork 用 `npm run dev`（端口 30141）。两者共用 `~/.pi/agent` 的会话和配置。
 - **`getInstallKind()` 认得 scope**。如果以后换包名（比如改成 `@foo/bar`），`bin/pi-web-update.js` 的全局安装判定会自动跟着走，不用再改一遍。
 
+### 构建（Windows 本地）
+
+- **webpack 生产构建需要 ~20GB 堆**。默认 4GB 会 OOM，8GB 也不够（实测吃到 8.07GB 崩）。用：
+
+  ```bash
+  NODE_OPTIONS="--max-old-space-size=20480" npm run build
+  ```
+
+  这台机器上耗时约 23–24 分钟。上游从不在本地 build（CI 的 ubuntu runner 上跑），所以上游文档里没提这个。
+
+- **build 前先删 `.next`**。留着的 dev 图缓存（`.next/dev`，约 766MB）会和生产构建抢内存。
+- **先停 dev server**。上游 AGENTS.md 的原话：build 会污染 `.next/`，把 dev server 弄坏。
+
+### 包体积：`.nft.json` 陷阱
+
+首次 `npm pack` 出来的包是 **899MB 解压**，上游只有 36.5MB。原因不是打包配置，是 Next 的 build trace：
+
+- 五个路由（`cwd/validate`、`models/default`、`models/enabled`、`cwd/browse`、`http-proxy`）会读 pi 的 agent 目录，trace 顺着 pi SDK 的 `homedir()` 走进整个用户目录。
+- Linux 上 `$HOME` 几乎是空的，trace 只有约 2,900 条。
+- Windows 上走进 `AppData`、`.conda`、`.vscode`、`C:/Program Files/WindowsApps`，单个路由 **1,170,481 条**，五个文件各 173MB。
+
+**真实依赖是一样的**（node_modules 2,909 条 vs 上游 2,907），差的只是噪声。
+
+- **`outputFileTracingExcludes` 修不了这个。** Next 把 glob 拼到项目根上做绝对路径匹配，`**/AppData/**` 变成 `D:/workspace/project/pi-web/**/AppData/**`，永远匹配不到 `C:/Users`。试过，重建 24 分钟，trace 一点没小。
+- **正确的解法是 `package.json` 的 `files` 排除 trace**：`!.next/**/*.nft.json`、`!.next/trace`、`!.next/trace-build`。`next start` 直接读 `.next/server`，从不打开 trace（`node_modules/next/dist/server/` 里零引用 `.nft.json`）。
+- 结果：704 个文件，**5.8MB 打包 / 19MB 解压**，比上游还小。`lib/pi-packages.test.mjs` 锁住这三条排除规则。
+
+### 第一次发布
+
+npm 的 Trusted Publishing 是**包的设置**，包不存在就配不了。所以首发必须手工：
+
+```bash
+npm login --registry=https://registry.npmjs.org   # 账号要有 @zhengchen-zzz scope
+npm publish --registry=https://registry.npmjs.org
+```
+
+包存在之后，去 npmjs.com 配 Trusted Publisher，以后推 tag 就全自动了。
+
+### tag 必须是附注 tag
+
+`git tag v0.20.0-zc.1`（不加 `-a`）创建的是轻量 tag，而 `git push --follow-tags` **只推附注 tag**——会出现「分支上去了、tag 没上去」，而且不报错。
+
+要么 `git tag -a`，要么用 `npm run release`（内部走 `npm version`，会创建附注 tag）。
+
 ## 功能一：Markdown 预览的文档大纲（上游 #1834，被拒）
 
 上游理由：文件面板是只读的快速查看器，不做成文档阅读器。这个 fork 里做了。

@@ -505,6 +505,7 @@ export const enLocale: LocalePlugin = {
     "files.restorePanelWidth": "Restore file panel width",
     "files.showPanel": "Show file panel",
     "files.noneOpen": "No file open",
+    "files.outline": "Outline",
     "layout.resizeSidebar": "Resize sidebar",
     "layout.resizeFilePanel": "Resize file panel",
     "layout.resizeHint": "Drag to resize. Double-click or press Enter to reset.",

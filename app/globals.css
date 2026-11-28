@@ -2609,6 +2609,154 @@ pre, code {
   padding: 0;
 }
 
+/* The document outline beside a Markdown preview (#1834, a personal fork).
+   Both layouts sit on the theme's own tokens: the rail is the body's
+   background with a border, and the current row is --bg-selected.
+
+   The preview's box is the scroller, so the rail cannot be a sibling of it. The
+   shell is one grid inside that scroll, and the rail is the one cell that
+   sticks: stretched to the row's height by `align-self: stretch`, its sticky
+   range is the whole document. Narrowed past the rail, the same shell keeps a
+   corner button that opens the list over the document, never in front of its
+   width. */
+.markdown-preview-shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.markdown-preview-shell[data-outline-rail="true"] {
+  grid-template-columns: minmax(0, 1fr) 168px;
+  column-gap: 18px;
+}
+
+.markdown-preview-shell > .markdown-body {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.markdown-outline {
+  position: sticky;
+  top: 0;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: stretch;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: var(--app-viewport-height, 100vh);
+  padding: 16px 12px 16px 0;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.markdown-outline-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px 8px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.markdown-outline-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.markdown-outline-item[data-level="2"] .markdown-outline-entry { padding-left: 16px; }
+.markdown-outline-item[data-level="3"] .markdown-outline-entry { padding-left: 26px; }
+.markdown-outline-item[data-level="4"] .markdown-outline-entry { padding-left: 36px; }
+.markdown-outline-item[data-level="5"] .markdown-outline-entry { padding-left: 46px; }
+.markdown-outline-item[data-level="6"] .markdown-outline-entry { padding-left: 56px; }
+
+.markdown-outline-entry {
+  display: block;
+  width: 100%;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-outline-entry:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.markdown-outline-entry[data-active="true"] {
+  background: var(--bg-selected);
+  color: var(--text);
+}
+
+.markdown-outline-entry:focus-visible,
+.markdown-outline-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* No rail: a toolbar button, and the list it opens over the document. */
+.markdown-outline-sheet {
+  position: fixed;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(280px, calc(100vw - 24px));
+  max-height: min(60vh, calc(var(--app-viewport-height, 100dvh) - 24px));
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.18);
+}
+
+.markdown-outline-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.markdown-outline-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+@media (pointer: coarse) {
+  .markdown-outline-entry {
+    padding-block: 7px;
+  }
+}
+
 /* YAML frontmatter metadata card (file preview) */
 .markdown-frontmatter {
   margin-bottom: 20px;

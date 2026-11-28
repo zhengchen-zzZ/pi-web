@@ -27,6 +27,8 @@ import { resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp, t
 import { parseFrontmatter } from "@/lib/frontmatter";
 import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownPreviewRehypePlugins, markdownPreviewRemarkPlugins, markdownUrlTransform, normalizeDisplayMath } from "@/lib/markdown";
 import { CodeBlock, MermaidBlock } from "./MermaidBlock";
+import { MarkdownOutline } from "./MarkdownOutline";
+import { useMarkdownOutline } from "@/hooks/useMarkdownOutline";
 import { PlantUmlBlock } from "./PlantUmlBlock";
 import { isPlantUmlLang } from "@/lib/plantuml";
 import { DelimitedTable } from "./DelimitedTable";
@@ -440,6 +442,14 @@ type DiffLayout = "split" | "stacked";
 // Narrower, a split view wraps nearly every line of each column.
 const SPLIT_DIFF_MIN_WIDTH = 520;
 
+// Where the Markdown preview puts its document outline beside the document
+// instead of behind its sheet button. The rail takes 168px and its gap 18px;
+// with the document's own two 32px margins, a box narrower than this leaves the
+// text under 350px, a narrower column than a paragraph wants. It is the box's
+// width that decides, never the window's: a desktop window holds a file panel
+// as narrow as a phone, and a phone's is one.
+const OUTLINE_RAIL_MIN_WIDTH = 600;
+
 /**
  * The diff layout the viewer's own box has room for. Its width, not the
  * window's: a desktop window can hold a file panel as narrow as a phone.
@@ -455,6 +465,24 @@ function useDiffLayout(box: HTMLElement | null): DiffLayout {
     return () => observer.disconnect();
   }, [box]);
   return layout;
+}
+
+/**
+ * Whether the preview's box has room for an outline beside the document, as
+ * `useDiffLayout` asks its own question: the box's width, re-read whenever the
+ * panel is dragged or the window resized.
+ */
+function useOutlineRailRoom(box: HTMLElement | null): boolean {
+  const [room, setRoom] = useState(false);
+  useLayoutEffect(() => {
+    if (!box) return;
+    const update = () => setRoom(box.clientWidth >= OUTLINE_RAIL_MIN_WIDTH);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box]);
+  return room;
 }
 
 // A row of the two-column diff: the old line beside the new one. Hunk headers
@@ -1560,6 +1588,7 @@ function TextFileViewer({
     setContentBox(element);
   }, []);
   const diffLayout = useDiffLayout(contentBox);
+  const outlineRail = useOutlineRailRoom(contentBox);
   const autoDiffAppliedRef = useRef(false);
   const defaultPreviewEligibleRef = useRef(
     initialState === undefined && initialDisplayMode === undefined,
@@ -1577,6 +1606,12 @@ function TextFileViewer({
   });
   const onStateChangeRef = useRef(onStateChange);
   const [selectedLineRange, setSelectedLineRange] = useState<SelectedLineRange | null>(null);
+  // The sheet a narrow box opens, from the toolbar's button. It closes itself
+  // when the box earns a rail, so a resize cannot leave it over the rail.
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  useEffect(() => {
+    if (outlineRail) setOutlineOpen(false);
+  }, [outlineRail]);
   // Whole file for an HTML preview whose source view is still chunked.
   const [htmlFull, setHtmlFull] = useState<{ text?: string; error?: string } | null>(null);
 
@@ -1845,6 +1880,12 @@ function TextFileViewer({
     ? !!data && (!data.truncated || data.size <= HTML_PREVIEW_MAX_BYTES)
     : isMarkdown && !data?.truncated);
   const effectiveDisplayMode = isDeletedDiff ? "diff" : displayMode;
+
+  // The document outline both a wide box's rail and a narrow one's sheet draw.
+  // It reads the preview's rendered headings, so it measures only while the
+  // preview is the view on screen.
+  const markdownShown = isMarkdown && effectiveDisplayMode === "preview";
+  const outline = useMarkdownOutline(contentRef, markdownPreview, markdownShown);
   const rawHtml = data?.truncated ? htmlFull?.text : viewerContent;
   const htmlPreview = useMemo(
     () => isHtml && effectiveDisplayMode === "preview" ? injectSandboxedHtmlPolyfill(rawHtml ?? "") : "",
@@ -2181,6 +2222,20 @@ function TextFileViewer({
           )}
 
           <div className="file-viewer-actions">
+            {isMarkdown && effectiveDisplayMode === "preview" && !outlineRail && outline.available && (
+              <button
+                type="button"
+                className="file-viewer-icon-button"
+                aria-expanded={outlineOpen}
+                aria-label={t("files.outline")}
+                title={t("files.outline")}
+                onClick={() => setOutlineOpen((current) => !current)}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M4 6h10M4 12h16M4 18h12" />
+                </svg>
+              </button>
+            )}
             {(onAtMention || onMentionLines) && (
               <button
                 type="button"
@@ -2298,19 +2353,32 @@ function TextFileViewer({
              title={t("i18n.htmlPreview")}
           />
         ) : isMarkdown && effectiveDisplayMode === "preview" ? (
-          <div
-            className="markdown-body markdown-file-preview"
-            style={{ padding: "24px 32px" }}
-          >
-            {frontmatter?.data && <FrontmatterCard data={frontmatter.data} />}
-            <ReactMarkdown
-              remarkPlugins={markdownPreviewRemarkPlugins}
-              rehypePlugins={markdownPreviewRehypePlugins}
-              urlTransform={onOpenFile ? markdownUrlTransform : markdownAppUrlTransform}
-              components={markdownComponents}
+          <div className="markdown-preview-shell" data-outline-rail={outlineRail ? "true" : undefined}>
+            {outlineRail && (
+              <MarkdownOutline outline={outline} part="rail" />
+            )}
+            <div
+              className="markdown-body markdown-file-preview"
+              style={{ padding: "24px 32px" }}
             >
-              {markdownPreview}
-            </ReactMarkdown>
+              {frontmatter?.data && <FrontmatterCard data={frontmatter.data} />}
+              <ReactMarkdown
+                remarkPlugins={markdownPreviewRemarkPlugins}
+                rehypePlugins={markdownPreviewRehypePlugins}
+                urlTransform={onOpenFile ? markdownUrlTransform : markdownAppUrlTransform}
+                components={markdownComponents}
+              >
+                {markdownPreview}
+              </ReactMarkdown>
+            </div>
+            {!outlineRail && (
+              <MarkdownOutline
+                outline={outline}
+                part="sheet"
+                open={outlineOpen}
+                onOpenChange={setOutlineOpen}
+              />
+            )}
           </div>
         ) : isDelimitedTable && effectiveDisplayMode === "preview" ? (
           <DelimitedTable

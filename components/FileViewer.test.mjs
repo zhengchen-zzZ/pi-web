@@ -5,6 +5,7 @@ import React from "react";
 import ts from "typescript";
 
 const source = await readFile(new URL("./FileViewer.tsx", import.meta.url), "utf8");
+const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 const sourceFile = ts.createSourceFile("FileViewer.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
 /** The module's own top-level functions and constants of these names, as source text. */
@@ -261,4 +262,34 @@ test("a link's chunks stop loading by themselves once one fails", () => {
   assert.ok(effect, "the auto-load effect is found");
   assert.match(effect, /if \([^)]*\berror\b[^)]*\) return;/);
   assert.match(effect, /\}, \[[^\]]*\berror\b[^\]]*\]\);$/);
+});
+
+test("the markdown preview gets an outline, a rail only where its box has room", () => {
+  // Both layouts are drawn by one list; which one is the box's width, the same
+  // question the diff asks, never the window's.
+  assert.match(source, /setRoom\(box\.clientWidth >= OUTLINE_RAIL_MIN_WIDTH\)/);
+  assert.match(source, /const outlineRail = useOutlineRailRoom\(contentBox\);/);
+  assert.match(source, /data-outline-rail=\{outlineRail \? "true" : undefined\}/);
+  assert.match(source, /<MarkdownOutline outline=\{outline\} part="rail" \/>/);
+  assert.match(source, /<MarkdownOutline[\s\S]{0,200}part="sheet"[\s\S]{0,200}open=\{outlineOpen\}/);
+  // The button that opens the sheet lives in the toolbar, and only where there
+  // is no rail, no sheet and no outline at all: a document with one heading
+  // gets no button that would open an empty list.
+  const button = source.match(/isMarkdown && effectiveDisplayMode === "preview" && !outlineRail && outline\.available[\s\S]*?<\/button>/)?.[0];
+  assert.ok(button, "the toolbar's outline button is found");
+  assert.match(button, /aria-expanded=\{outlineOpen\}/);
+  // Growing past the rail closes a sheet that would otherwise cover it.
+  assert.match(source, /if \(outlineRail\) setOutlineOpen\(false\);/);
+  // The rail is 168px wide with an 18px gap (app/globals.css), and the
+  // document keeps its own two 32px margins: the text keeps at least 350px,
+  // a paragraph's column rather than a phone's.
+  const [railLayout] = cssSource.match(/\.markdown-preview-shell\[data-outline-rail="true"\] \{[^}]*\}/) ?? [""];
+  const rail = Number(/grid-template-columns: minmax\(0, 1fr\) (\d+)px/.exec(railLayout)?.[1]);
+  const gap = Number(/column-gap: (\d+)px/.exec(railLayout)?.[1]);
+  assert.ok(rail > 0 && gap > 0, `the rail's width and gap are in the stylesheet: ${railLayout}`);
+  const [minWidth] = new Function(`${ts.transpileModule(declarations("OUTLINE_RAIL_MIN_WIDTH"), {}).outputText}\nreturn [OUTLINE_RAIL_MIN_WIDTH];`)();
+  assert.ok(minWidth - rail - gap - 2 * 32 >= 350, `${minWidth} with a ${rail}px rail leaves the text under 350px`);
+  // A phone's panel (390px) and the panel's default on a desktop (538px at
+  // 1280) take the sheet; the panel expanded to full width does not.
+  assert.ok(minWidth > 538 && minWidth < 1280);
 });

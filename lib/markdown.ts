@@ -896,9 +896,14 @@ export const markdownDocumentRehypePlugins: ReactMarkdownOptions["rehypePlugins"
   [rehypeKatex, { throwOnError: false, strict: false }],
 ];
 
+// The file preview: the chat's rules plus heading slugs, which its outline
+// reads (components/MarkdownOutline.tsx). A slug is a data attribute, never an
+// id, so a heading cannot collide with a hand-written anchor pair in the same
+// document. rehypeMatchClobberedIds still pairs those anchors and footnotes.
 export const markdownPreviewRehypePlugins: ReactMarkdownOptions["rehypePlugins"] = [
   rehypeRaw,
   ...markdownSanitizePlugins,
   rehypeMatchClobberedIds,
+  markdownHeadingAnchors,
   [rehypeKatex, { throwOnError: false, strict: false }],
 ];

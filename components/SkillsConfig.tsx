@@ -12,7 +12,7 @@ import type {
   SkillUpdateResult,
   ProjectTrustStatus,
 } from "@/lib/api-types";
-import { displayPathWithin, shortenPath } from "@/lib/display-path";
+import { displayPathBelow, displayPathWithin, pathSeparator, shortenPath } from "@/lib/display-path";
 import { parseFrontmatter } from "@/lib/frontmatter";
 import {
   getLastSettingsSelection,
@@ -447,7 +447,7 @@ function AddSkillPanel({
   const installPath =
     scope === "global"
       ? "~/.pi/agent/skills/"
-      : `${shortenPath(cwd)}/.pi/skills/`;
+      : `${displayPathBelow(shortenPath(cwd), ".pi/skills")}${pathSeparator(cwd)}`;
 
   return (
     <ConfigDetailStack className="is-full-height">

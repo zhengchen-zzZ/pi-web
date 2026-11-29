@@ -8,7 +8,7 @@ import type {
   PromptsResponse,
   ProjectTrustStatus,
 } from "@/lib/api-types";
-import { displayPathWithin, shortenPath } from "@/lib/display-path";
+import { displayPathBelow, displayPathWithin, pathSeparator, shortenPath } from "@/lib/display-path";
 import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings-navigation";
 import { readJsonOrThrow } from "@/lib/fetch-json";
 import { errorMessage } from "@/lib/errors";
@@ -465,7 +465,11 @@ function CreatePromptPane({
             { value: "user" as const, label: t("prompts.scope.user") },
             { value: "project" as const, label: t("prompts.scope.project"), disabled: !cwd },
           ]}
-          path={scope === "project" && cwd ? `${shortenPath(cwd)}/.pi/prompts/` : "~/.pi/agent/prompts/"}
+          path={
+            scope === "project" && cwd
+              ? `${displayPathBelow(shortenPath(cwd), ".pi/prompts")}${pathSeparator(cwd)}`
+              : "~/.pi/agent/prompts/"
+          }
           disabledReason={t("prompts.openProjectFirst")}
           onChange={onScope}
         />

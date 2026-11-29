@@ -11,7 +11,7 @@ import type {
   ProjectTrustStatus,
 } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";
-import { shortenPath } from "@/lib/display-path";
+import { displayPathBelow, shortenPath } from "@/lib/display-path";
 import {
   getLastSettingsSelection,
   setLastSettingsSelection,
@@ -129,7 +129,7 @@ function versionSummary(pkg: PluginPackageInfo, t: Translate): string {
 /** Where pi installs a package of this scope (`DefaultPackageManager`'s npm and git roots). */
 function installLocation(scope: PluginScope, cwd: string): string {
   return scope === "project"
-    ? `${shortenPath(cwd)}/.pi/{npm,git}`
+    ? displayPathBelow(shortenPath(cwd), ".pi/{npm,git}")
     : "~/.pi/agent/{npm,git}";
 }
 

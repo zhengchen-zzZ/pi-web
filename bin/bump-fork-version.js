@@ -41,7 +41,7 @@ function nextForkVersion(current, base = null) {
   return STABLE.test(current) ? `${current}-${FORK_TAG}.1` : null;
 }
 
-function main(argv, { packagePath, run = spawnSync }) {
+function main(argv, { packagePath, run = spawnSync, platform = process.platform }) {
   const current = JSON.parse(fs.readFileSync(packagePath, "utf8")).version;
   const next = nextForkVersion(current, argv[0] ?? null);
   if (!next) {
@@ -49,7 +49,17 @@ function main(argv, { packagePath, run = spawnSync }) {
     return 1;
   }
   console.log(`Releasing ${current} -> ${next}`);
-  const result = run("npm", ["version", next, "-m", "Release v%s"], { stdio: "inherit", shell: process.platform === "win32" });
+  // The message must reach npm as ONE argument. On Windows `npm` is a `.cmd` shim,
+  // so only a shell can run it, and that shell joins the arguments with spaces and
+  // quotes nothing: `-m`, `Release`, `v%s` arrived as three arguments and npm read
+  // the extras as a usage error (EUSAGE). Quoting is what survives that join —
+  // `-m=Release v…` does not, because the value itself holds a space. Windows takes
+  // double quotes; POSIX gets none, since it never had this problem and a literal
+  // quote would land in the tag message.
+  const message = `Release v${next}`;
+  const args =
+    platform === "win32" ? ["version", next, `-m="${message}"`] : ["version", next, "-m", message];
+  const result = run("npm", args, { stdio: "inherit", shell: platform === "win32" });
   return result.status ?? 1;
 }
 
@@ -57,4 +67,4 @@ if (require.main === module) {
   process.exit(main(process.argv.slice(2), { packagePath: path.join(__dirname, "..", "package.json") }));
 }
 
-module.exports = { nextForkVersion };
+module.exports = { nextForkVersion, main };

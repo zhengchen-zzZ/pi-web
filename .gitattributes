@@ -1,0 +1,28 @@
+# Line endings, so a checkout is the same file everywhere.
+#
+# The repository stores LF. A Windows checkout with `core.autocrlf=true` (git's
+# default there) rewrote every file to CRLF, and a number of tests read source
+# text with a strict `\n` in their patterns — `components/DebugPanel.test.mjs`
+# asserts its CSS holds no nested rule by matching `[^}]*\{`, which a `\r\n` makes
+# match across lines. Those tests failed on Windows for the checkout alone, with
+# nothing changed in the code they read.
+#
+# `text=auto` normalises what goes in; `eol=lf` keeps what comes out LF, which is
+# what the tests read. No file in this repository is a Windows batch script, so
+# nothing needs CRLF on checkout; a future one would add `*.cmd text eol=crlf`.
+* text=auto eol=lf
+
+# Binary files: no normalisation, and no diff.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.gz binary

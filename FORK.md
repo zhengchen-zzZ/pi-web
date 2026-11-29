@@ -203,6 +203,34 @@ npm publish --registry=https://registry.npmjs.org
 - **侧栏还是浮层由面板自身宽度决定**（和 `useDiffLayout` 同一套判断），不看窗口宽度；手机 390px 和桌面默认 538px 都是浮层，展开成全宽才是侧栏。
 - **没有新增设置开关**，符合上游 CONTRIBUTING 的 UI 规则。
 
+## 功能二：Settings › 提示词模板（上游不做）
+
+上游把 pi 的 `/name` 斜杠提示词模板当成「文件面板之外的东西」，只给 CLI 和 `/` 补全，web 里没有任何读写界面。这个 fork 里做了：`~/.pi/agent/prompts`（个人）和 `<cwd>/.pi/prompts`（当前项目）两个目录的列表、查看、编辑、新建、重命名、删除，外加一份手动"应用到当前会话"。
+
+| 文件 | 作用 |
+| --- | --- |
+| `lib/prompts-service.ts` | 两个目录的所有权、`promptScopeOf()`（解析软链后在**真实路径**上判定归属）、`promptFileNameError()`、`describePromptFile()`（用 pi 自己的 `parseFrontmatter`）、`resolvePromptTarget()`（两个路由共用的唯一来源校验） |
+| `app/api/prompts/route.ts` | GET 列表 / POST `create`·`rename`·`delete` / PUT 保存（带 `mtimeMs` 冲突检测） |
+| `app/api/prompts/content/route.ts` | GET 单份内容 + `mtimeMs` |
+| `components/PromptsConfig.tsx` | 列表、编辑页、新建面板、行内重命名、删除确认、应用到会话 |
+| `lib/api-types.ts` | `PromptTemplateInfo` / `PromptsResponse` / `PromptContentResponse` |
+| `lib/settings-navigation.ts` | 新增 `prompts` 分区；**不**在 `PROJECT_SECTIONS` 里（个人组无需项目），选择像 MCP 一样存裸键 |
+| `components/SettingsPanel.tsx` | 分区项、图标、`sectionHost("prompts", ...)`（注意它不在 `cwd &&` 那批里） |
+| `app/settings.css` | `.prompt-row*` / `.prompt-editor*` / `.prompt-create*` / `.config-sidebar-filter*` |
+| `lib/i18n/messages/*` | 新增 `common.prompts` 与 `prompts.*` 一组 |
+| `docs/agents/settings-ui.md` | 新增 `## Prompts` 一节 |
+| `lib/prompts-service.test.mjs`、`components/PromptsConfig.test.mjs` | 服务端纯函数与组件纯函数的测试 |
+
+要点（merge 上游时别丢）：
+
+- **路由独立于 `/api/files`，这是安全边界**。`getAllowedFileRoots()` 只放会话目录；把 `~/.pi/agent` 加进去等于把 `auth.json` 交给通用文件 API。Skills 当初就是为这个原因单开路由，这里照办。
+- **列表是自己扫两个目录，不是只信 `loadPromptTemplates()`**。那个函数会把 frontmatter 坏掉的文件**静默丢弃**，而"修好坏文件"恰恰是打开这个面板的理由；坏掉的行显示 `broken` 原因。
+- **谁生效由 pi 回答**：`dedupePrompts()` 保留第一个，loader 先加项目级、后加用户级，所以**项目覆盖个人**。被覆盖的行仍然列出、仍然可编辑可删（那正是解除覆盖的方式），标 `shadowedBy`。**但项目未信任时 `getPrompts()` 根本不加载项目目录**，此时不能标覆盖，否则会指错赢家——这一步在 `loadPrompts()` 里用 `projectResourcesLoaded` 分流。
+- **保存带 `mtimeMs`**：磁盘上的值变了就 409 并保留用户输入，给"放弃并重载 / 继续编辑"两个出口。13KB 的模板不能被旧面板覆盖掉。
+- **`sectionHost("prompts", ...)` 不能包在 `cwd &&` 里**。这是本面板与 skills/agents/plugins 三节唯一的结构差异，上游若给 `SettingsPanel` 的 `sectionHost` 调用方式做重构，这里是最先冲突的一处。
+- **重命名控件的按钮是行的兄弟节点，不是子节点**（button 不能嵌 button）。
+- 删除确认的文案模板已含 `/`，传参只传裸命令名（曾因此渲染出 `//name`）。
+
 ## 发布链路的未完成项
 
 **包已经发布过了**：`0.20.0-zc.1` 在 npm 上，`latest` 指向它，`npm install -g @zhengchen-zzz/pi-web` 能用。下面这些是**自动发布**链路缺的部分，它们全部是**静默失败**——不会报错，只会「没反应」，所以记在这里。

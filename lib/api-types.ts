@@ -115,6 +115,36 @@ export interface SkillContentResponse {
   content: string;
 }
 
+/**
+ * One prompt template the Prompts panel manages: a `.md` in `~/.pi/agent/prompts`
+ * or in the project's `.pi/prompts`. Package templates and paths named in
+ * settings.json stay out of the panel.
+ */
+export interface PromptTemplateInfo {
+  /** The command name, `/` excluded: the file name without `.md`. */
+  name: string;
+  description: string;
+  argumentHint?: string;
+  filePath: string;
+  scope: "user" | "project";
+  /** The template's frontmatter or first line did not parse; the file is listed so it can be fixed. */
+  broken?: string;
+  /** Another file's command wins in pi: this one no longer expands. */
+  shadowedBy?: string;
+}
+
+export interface PromptsResponse {
+  prompts: PromptTemplateInfo[];
+  /** False while the project is untrusted, when its `.pi/prompts` is not loaded. */
+  projectResourcesLoaded: boolean;
+}
+
+export interface PromptContentResponse {
+  content: string;
+  /** The file's modification time, returned on save to refuse overwriting a change made elsewhere. */
+  mtimeMs: number;
+}
+
 /** One file of a bulk `PATCH /api/skills`; `error` means it was left as it was. */
 export interface SkillToggleResult {
   filePath: string;

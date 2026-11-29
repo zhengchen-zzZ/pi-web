@@ -2908,3 +2908,231 @@ select.mcp-add-input {
     }
   }
 }
+
+/* Settings › Prompts: a list of `/name` templates beside one template's text.
+   The editor takes the detail pane's whole height — a prompt is long, and a
+   fixed row would either waste the pane or scroll inside a small box. */
+.config-sidebar-filter {
+  padding: 8px 12px 0;
+}
+
+.config-sidebar-filter-input {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.config-sidebar-filter-input:focus-visible {
+  border-color: var(--accent);
+}
+
+/* The row is the clickable sidebar item plus what a narrower item cannot hold:
+   the rename control and the description line under it. */
+.prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-right: 2px;
+}
+
+.prompt-row .config-sidebar-item {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.prompt-row-hint {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.prompt-row-badge {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 15px;
+}
+
+.prompt-row-badge.is-error {
+  color: #ef4444;
+}
+
+.prompt-row-rename {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.prompt-row:hover .prompt-row-rename,
+.prompt-row-rename:focus-visible {
+  opacity: 1;
+}
+
+.prompt-row-rename:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* On a touch screen there is no hover to reveal it. */
+@media (pointer: coarse) {
+  .prompt-row-rename {
+    opacity: 1;
+  }
+}
+
+.prompt-row-description {
+  flex: 1 0 100%;
+  padding: 0 8px 4px 8px;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prompt-row.is-renaming {
+  gap: 6px;
+  padding: 4px 2px 6px;
+}
+
+.prompt-rename-input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.prompt-editor-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  tab-size: 2;
+}
+
+.prompt-editor-textarea:focus-visible {
+  border-color: var(--accent);
+}
+
+.prompt-editor-dirty {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.prompt-editor-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-height: 16px;
+}
+
+.prompt-editor-count {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.prompt-editor-status {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.prompt-editor-status.is-error {
+  color: #ef4444;
+  overflow-wrap: anywhere;
+}
+
+.prompt-editor-conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.06);
+  font-size: 12px;
+}
+
+.prompt-editor-conflict-text {
+  flex: 1 1 100%;
+  color: #ef4444;
+}
+
+.prompt-editor-apply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.prompt-editor-apply-reason {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.prompt-editor-delete-question {
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.prompt-create-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.prompt-create-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.prompt-create-preview {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  /* The phone shows one pane at a time, so the detail needs its own height. */
+  .prompt-editor-textarea {
+    min-height: 40vh;
+  }
+
+  .prompt-row-rename {
+    width: 30px;
+    height: 30px;
+  }
+}

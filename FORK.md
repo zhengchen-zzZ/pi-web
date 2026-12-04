@@ -202,6 +202,7 @@ npm publish --registry=https://registry.npmjs.org
 - **`rehypeMatchClobberedIds` 必须留在预览的插件列表里**：它让手写的 `<a id="x"></a>`+`[x](#x)` 和脚注链接继续生效。上游改这段时冲突概率高。
 - **侧栏还是浮层由面板自身宽度决定**（和 `useDiffLayout` 同一套判断），不看窗口宽度；手机 390px 和桌面默认 538px 都是浮层，展开成全宽才是侧栏。
 - **没有新增设置开关**，符合上游 CONTRIBUTING 的 UI 规则。
+- **说明写在 `docs/agents/chat-transcript.md`**（0.21.0 起上游把 Markdown 渲染那一节从 `sessions.md` 搬到了这个文件，锚点一节和这份大纲说明在同一处）。`OUTLINE_RAIL_MIN_WIDTH` 跟着上游的做法放进了 `lib/file-viewer-source.ts`，测试直接从那里 import。
 
 ## 功能二：Settings › 提示词模板（上游不做）
 

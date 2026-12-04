@@ -140,13 +140,11 @@ npm publish --registry=https://registry.npmjs.org
 
 ### 构建（Windows 本地）
 
-- **webpack 生产构建需要 ~20GB 堆**。默认 4GB 会 OOM，8GB 也不够（实测吃到 8.07GB 崩）。用：
+- **webpack 生产构建需要 ~20GB 堆**。默认 4GB 会 OOM，8GB 也不够（实测吃到 8.07GB 崩）。`npm run build` 现在走 `bin/build.js`（`lib/build-script.test.mjs` 锁住这条接线），由它替 Node 设 `--max-old-space-size`：32GB 机器上取 60%，即 19GB。**不用再手敲 NODE_OPTIONS**。
+- 想自己指定堆大小：`NODE_OPTIONS="--max-old-space-size=20480" npm run build`——wrapper 发现已经设了就不覆盖。
+- 实测峰值（本机，构建期间所有 node 进程加起来）：约 16GB，编译阶段最高，此时系统只剩 3GB 空闲。所以 16GB 内存的机器跑这个构建会吃紧。
 
-  ```bash
-  NODE_OPTIONS="--max-old-space-size=20480" npm run build
-  ```
-
-  这台机器上耗时约 23–24 分钟。上游从不在本地 build（CI 的 ubuntu runner 上跑），所以上游文档里没提这个。
+  这台机器上耗时约 23–24 分钟（2026-07 实测：`Compiled successfully in 21.9min`，后面收集页面数据再 1 分钟左右）。上游从不在本地 build（CI 的 ubuntu runner 上跑），所以上游文档里没提这个。
 
 - **build 前先删 `.next`**。留着的 dev 图缓存（`.next/dev`，约 766MB）会和生产构建抢内存。
 - **先停 dev server**。上游 AGENTS.md 的原话：build 会污染 `.next/`，把 dev server 弄坏。

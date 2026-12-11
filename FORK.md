@@ -63,11 +63,13 @@ git merge upstream/main
 merge 完：
 
 ```bash
-node --experimental-strip-types --test lib/package-identity.test.mjs
-npx tsc --noEmit && npm run lint
+node --import ./test/preload.mjs --experimental-strip-types --test lib/package-identity.test.mjs
+npx tsc --noEmit && npm run lint && npm test
 ```
 
 `lib/package-identity.test.mjs` 最后那个用例会在 `bin/`、`lib/`、`app/api/app-update/` 里搜 `@agegr/pi-web`，漏改会直接红。
+
+**`tsc` 是 i18n 的守卫，别跳过**：`en.ts` 的键就是 `MessageKey`，别的语言缺一个键就编译不过。上游每加一种语言（0.21 的 `ko`、0.22 之后的 `ru`），都要把 fork 自己加的那组键补进新文件——目前是 `common.prompts` + `prompts.*`（41 条）和 `files.outline`。
 
 ## 版本号
 
@@ -137,6 +139,10 @@ npm publish --registry=https://registry.npmjs.org
 - **`npm run build` 和 `npm run dev` 不能同时**。上游 AGENTS.md 的原话：build 会污染 `.next/`，把 dev server 弄坏。要 build 先停 dev。
 - **`pi-web` 和 `pi-web-zc` 可以共存**。原版装在全局（`E:\program\nodejs\node_global`，端口 9096，开机自启），fork 用 `npm run dev`（端口 30141）。两者共用 `~/.pi/agent` 的会话和配置。
 - **`getInstallKind()` 认得 scope**。如果以后换包名（比如改成 `@foo/bar`），`bin/pi-web-update.js` 的全局安装判定会自动跟着走，不用再改一遍。
+
+### 上游代码在 Windows 上的两处必修
+
+- **`import(<Windows 绝对路径>)` 会崩**。上游 0.22 的 `hooks/useDebouncedQuery.test.mjs` 用 `await import(react)` 直接吃 `C:\Users\…\react.mjs`，ESM loader 把它当成 `c:` 协议，整个测试文件 `ERR_UNSUPPORTED_ESM_URL_SCHEME`。改成 `pathToFileURL(react).href` 就好了（该文件里 jiti 的 `alias` 没问题，出问题的只有 `import()` 这一行）。合并后再出现同类写法，搜 `await import(` 后面跟变量名的地方。
 
 ### 构建（Windows 本地）
 

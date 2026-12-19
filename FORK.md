@@ -144,6 +144,19 @@ npm publish --registry=https://registry.npmjs.org
 
 - **`import(<Windows 绝对路径>)` 会崩**。上游 0.22 的 `hooks/useDebouncedQuery.test.mjs` 用 `await import(react)` 直接吃 `C:\Users\…\react.mjs`，ESM loader 把它当成 `c:` 协议，整个测试文件 `ERR_UNSUPPORTED_ESM_URL_SCHEME`。改成 `pathToFileURL(react).href` 就好了（该文件里 jiti 的 `alias` 没问题，出问题的只有 `import()` 这一行）。合并后再出现同类写法，搜 `await import(` 后面跟变量名的地方。
 
+### 测试在这台机器上的既有失败（0.23.0 合并时确认）
+
+全是环境问题，**不是合并带进来的**：在合并前的 HEAD 上逐条复现过，同样的用例也同样失败。跑 `npm test` 看到它们不用回头查代码。
+
+- **符号链接建不出来（`EPERM: operation not permitted, symlink`）**。Windows 不给普通用户 `SeCreateSymbolicLinkPrivilege`，除非开发者模式打开。`app/api/files/manage-route`、`app/api/files` 的保存、`lib/worktree`、`lib/html-preview`、`lib/web-plugins`、`lib/project-trust`、`app/api/models-config` 里凡是 `symlink` 的用例都红在这一步，约 25 条。
+- **路径分隔符**。上游按 POSIX 写断言（`repo_wt/named`、`/pkgs/ask/web/card.ts`），Windows 返回反斜杠。`lib/worktree.test.mjs` 的 `PI_WEB_WORKTREE_BASE_SUFFIX`、`lib/web-plugins.test.mjs` 的旧版解析用例都属这类。
+- **`packaging/exit-with-app.test.mjs` 的「没有 app 的 pid」用例**：Windows 上没有 `/proc`，等不到它预期的信号。
+- **`hooks/useSkipOffscreenRows.test.mjs` 的字体偏好用例**：`setFontWeight` 写回 localStorage 之后订阅没触发，与字体订阅的初始化顺序有关，合并前后一致（有待查）。
+- **`lib/codemode-settings.test.mjs` 的 3 条**：文件长度断言（384 → 438）随上游默认值变长而失效，不是这次合并改的。
+- **`components/SessionSidebar.test.mjs` 的「a deleted family's stored drafts go with it」**：Windows 上 jiti 按请求字符串缓存模块，`lib/sidebar-actions.ts` 里的 `./draft-store` 与测试里 `@/lib/draft-store`（`test-imports.test.mjs` 强制要求这个写法）是两个模块实例、两个 Map，测试写的草稿永远清不到。合并前后都红，Linux 上不复现（上游 CI 绿）。没改——改测试导入会撞 `test-imports.test.mjs`，改 `sidebar-actions` 的导入又超出合并范围。
+
+另外，**合并会把工作区的文件写回 CRLF**：`.gitattributes` 写的是 `eol=lf`，但 git 只对「重新检出」的文件生效，merge 冲突解决后用编辑器/脚本写回的文件会变 CRLF，而 `components/**` 里有一批测试用严格 `\n` 的正则读源码。合并后先 `git ls-files --eol | grep w/crlf`，把命中的文件转回 LF（`python -c "...replace(b'\\r\\n', b'\\n')"`），否则会看到一堆假失败。
+
 ### 构建（Windows 本地）
 
 - **webpack 生产构建需要 ~20GB 堆**。默认 4GB 会 OOM，8GB 也不够（实测吃到 8.07GB 崩）。`npm run build` 现在走 `bin/build.js`（`lib/build-script.test.mjs` 锁住这条接线），由它替 Node 设 `--max-old-space-size`：32GB 机器上取 60%，即 19GB。**不用再手敲 NODE_OPTIONS**。

@@ -69,7 +69,7 @@ npx tsc --noEmit && npm run lint && npm test
 
 `lib/package-identity.test.mjs` 最后那个用例会在 `bin/`、`lib/`、`app/api/app-update/` 里搜 `@agegr/pi-web`，漏改会直接红。
 
-**`tsc` 是 i18n 的守卫，别跳过**：`en.ts` 的键就是 `MessageKey`，别的语言缺一个键就编译不过。上游每加一种语言（0.21 的 `ko`、0.22 之后的 `ru`），都要把 fork 自己加的那组键补进新文件——目前是 `common.prompts` + `prompts.*`（41 条）和 `files.outline`。
+**`tsc` 是 i18n 的守卫，别跳过**：`en.ts` 的键就是 `MessageKey`，别的语言缺一个键就编译不过。上游每加一种语言（0.21 的 `ko`、0.22 之后的 `ru`、0.25 的 `ar`），都要把 fork 自己加的那组键补进新文件——目前是 `common.prompts` + `prompts.*`（41 条）和 `files.outline`。
 
 ## 版本号
 
@@ -142,7 +142,7 @@ npm publish --registry=https://registry.npmjs.org
 
 ### 上游代码在 Windows 上的两处必修
 
-- **`import(<Windows 绝对路径>)` 会崩**。上游 0.22 的 `hooks/useDebouncedQuery.test.mjs` 用 `await import(react)` 直接吃 `C:\Users\…\react.mjs`，ESM loader 把它当成 `c:` 协议，整个测试文件 `ERR_UNSUPPORTED_ESM_URL_SCHEME`。改成 `pathToFileURL(react).href` 就好了（该文件里 jiti 的 `alias` 没问题，出问题的只有 `import()` 这一行）。合并后再出现同类写法，搜 `await import(` 后面跟变量名的地方。
+- **`import(<Windows 绝对路径>)` 会崩**。上游 0.22 的 `hooks/useDebouncedQuery.test.mjs` 用 `await import(react)` 直接吃 `C:\Users\…\react.mjs`，ESM loader 把它当成 `c:` 协议，整个测试文件 `ERR_UNSUPPORTED_ESM_URL_SCHEME`。改成 `pathToFileURL(react).href` 就好了（该文件里 jiti 的 `alias` 没问题，出问题的只有 `import()` 这一行）。0.25.0 在 `lib/extension-ui-theme.test.mjs` 又出现一处（jiti 的 `getPackageDir()` 拼出来的路径），同样包了 `pathToFileURL`。合并后再出现同类写法，搜 `await import(` 后面跟变量名的地方。
 
 ### 测试在这台机器上的既有失败（0.23.0 合并时确认）
 
@@ -155,7 +155,19 @@ npm publish --registry=https://registry.npmjs.org
 - **`lib/codemode-settings.test.mjs` 的 3 条**：文件长度断言（384 → 438）随上游默认值变长而失效，不是这次合并改的。
 - **`components/SessionSidebar.test.mjs` 的「a deleted family's stored drafts go with it」**：Windows 上 jiti 按请求字符串缓存模块，`lib/sidebar-actions.ts` 里的 `./draft-store` 与测试里 `@/lib/draft-store`（`test-imports.test.mjs` 强制要求这个写法）是两个模块实例、两个 Map，测试写的草稿永远清不到。合并前后都红，Linux 上不复现（上游 CI 绿）。没改——改测试导入会撞 `test-imports.test.mjs`，改 `sidebar-actions` 的导入又超出合并范围。
 
+
 另外，**合并会把工作区的文件写回 CRLF**：`.gitattributes` 写的是 `eol=lf`，但 git 只对「重新检出」的文件生效，merge 冲突解决后用编辑器/脚本写回的文件会变 CRLF，而 `components/**` 里有一批测试用严格 `\n` 的正则读源码。合并后先 `git ls-files --eol | grep w/crlf`，把命中的文件转回 LF（`python -c "...replace(b'\\r\\n', b'\\n')"`），否则会看到一堆假失败。
+
+### 测试在这台机器上的既有失败（0.25.0 合并时确认）
+
+同样是环境问题，逐条在合并后的工作树上单独跑过确认：
+
+- **本机 shell 的 `PI_WEB_*` 变量会被测试继承**。这台机器的会话环境里有 `PI_WEB_HOSTNAME=0.0.0.0`、`PI_WEB_HOST=0.0.0.0`、`PI_WEB_PORT=9096`、`PI_WEB_AUTH=on`。`lib/pi-web-cli-commands.test.mjs` 的「a second start says the port is taken」里 `holdPort` 绑 `127.0.0.1`，测试 spawn 的 `pi-web.js` 却按 `0.0.0.0` 探测（Windows 上 `0.0.0.0` 的 bind 不会因为 `127.0.0.1` 被占而失败），于是它真的起了 Next 直到任务超时。跑测试前 `env -u PI_WEB_HOSTNAME -u PI_WEB_HOST -u PI_WEB_PORT -u PI_WEB_AUTH -u PI_WEB_IDLE_TIMEOUT_MS npm test` 就绿。
+- **`lib/rotate-preview-secrets.test.mjs` 的 2 条**（`the launcher exits before starting Next if rotation fails`、`both npm start scripts require…`）：去掉上面那组变量后仍红（spawn 出来的进程立刻退出），手动用同样步骤跑能过，原因待查。
+- **`app/api/models` 的 `honors ?scope=all`**：本机 `ZAI_API_KEY` 让 SDK 的内建 zai provider 也出模型，列表多出 `zai:glm-5.3*`。清空 `PI_CODING_AGENT_DIR` 也复现。
+- **`app/api/plugins` 的 3 条开关用例**：路径分隔符类——写入 settings 的模式用 `/`，Windows 的 `path` 用 `\`，于是同一个扩展留下两条互相矛盾的覆盖项。
+- **`lib/enabled-models-runtime.test.mjs` 的 `a project-level value…`**：`~\AppData\…` 与 `C:\Users\…` 的差别，HOME 展开在 Windows 上的既有分歧。
+- **`lib/git-changes.test.mjs` 的「an aborted request stops its Git children」**：临时目录清理时 `EBUSY`，Git 子进程还没放开句柄。
 
 ### 构建（Windows 本地）
 
